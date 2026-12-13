@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    name: CLI (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Dart SDK
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Resolve packages
+        working-directory: cli
+        run: dart pub get
+
+      - name: Analyze Dart code
+        working-directory: cli
+        run: dart analyze
+
+      - name: Run unit tests
+        working-directory: cli
+        run: dart run test/macless_test.dart
+
+      - name: Compile native CLI binary (Unix)
+        if: runner.os != 'Windows'
+        working-directory: cli
+        run: |
+          dart compile exe bin/macless.dart -o macless
+          HELP_OUT="$(./macless --help)"
+          printf '%s\n' "$HELP_OUT" | head -n 5
+
+      - name: Compile native CLI binary (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: cli
+        run: |
+          dart compile exe bin/macless.dart -o macless.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $helpOut = & .\macless.exe --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $helpOut | Select-Object -First 5
+
+  windows-simulator:
+    name: Native Windows Simulator (Win32 / Direct2D)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build macless-sim.exe
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-sim-windows.ps1
+          if (-not (Test-Path 'cli\macless-sim.exe')) {
+            throw 'Expected cli\macless-sim.exe to exist after build.'
+          }
+          Get-Item 'cli\macless-sim.exe' | Format-Table Name, Length

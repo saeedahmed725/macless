@@ -4,9 +4,11 @@
 
 **Build, install, display, and hot-reload Flutter iOS apps on Windows & Linux — with no Mac, no iPhone, no Apple ID, no Android root, and no patched runtime.**
 
+[![CI](https://github.com/saeedahmed725/macless/actions/workflows/ci.yml/badge.svg)](https://github.com/saeedahmed725/macless/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/saeedahmed725/macless?style=flat-square&label=Release)](https://github.com/saeedahmed725/macless/releases/latest)
 [![Dart 3](https://img.shields.io/badge/Dart-3.5%2B-0175C2?style=flat-square&logo=dart&logoColor=white)](https://dart.dev)
 [![Flutter iOS](https://img.shields.io/badge/Flutter-iOS%2026%2F27-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
-[![Platform](https://img.shields.io/badge/Host-Windows%20%7C%20Linux-24292E?style=flat-square)](#installation)
+[![Platform](https://img.shields.io/badge/Host-Windows%20%7C%20Linux-24292E?style=flat-square)](#installation-step-by-step)
 [![Zero Dependencies](https://img.shields.io/badge/CLI-Zero%20Runtime%20Deps-2ea043?style=flat-square)](cli/)
 
 </div>
@@ -58,7 +60,7 @@ Windows / Linux PC (Flutter + VS Code + Macless CLI)
 | **Android Platform Tools (`adb`)** | From Android Studio or standalone [platform-tools](https://developer.android.com/tools/releases/platform-tools) |
 | **`xcross` + Swift 6.4+ + LLVM 20+** | Installed in Step 1 below |
 | **Apple Xcode 26 or 27 SDK** | Extracted once from an official `Xcode.xip` (never redistributed) |
-| **Visual Studio C++ Build Tools** *(Windows, optional)* | Only needed if you want to compile the native Win32 simulator (`macless-sim.exe`); otherwise `macless panel --web` works out of the box |
+| **Visual Studio C++ Build Tools** *(Windows, source builds only)* | **Not required** when using the one-line installer or prebuilt [GitHub Releases](https://github.com/saeedahmed725/macless/releases/latest) (already includes `macless-sim.exe`) |
 
 ### 2. Android Phone Hosting `iDroid`
 - **CPU:** ARM64 (`arm64-v8a`) with LSE atomics
@@ -127,20 +129,24 @@ All lines under **`[✓] iOS toolchain`** (`swift`, `clang++`, `llvm-ar`, `iOS c
 
 ### Step 4 — Install Macless
 
-#### Option 1 — One-Line Installer (Recommended)
+#### Option 1 — One-Line Installer (Recommended, Prebuilt Binaries)
 
 **Windows (PowerShell):**
 ```powershell
 irm https://raw.githubusercontent.com/saeedahmed725/macless/main/install.ps1 | iex
 ```
-This compiles `macless.exe` (and `macless-sim.exe` automatically if Visual Studio C++ Build Tools is installed), places them in `%LOCALAPPDATA%\macless\bin`, and adds it to your User `PATH`.
+Downloads the latest prebuilt **`macless.exe` + `macless-sim.exe`** from [GitHub Releases](https://github.com/saeedahmed725/macless/releases/latest) into `%LOCALAPPDATA%\macless\bin` and adds it to your User `PATH` — **no Visual Studio Build Tools or `git` required** (and automatically falls back to building from source if needed).
 
 **Linux / macOS:**
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saeedahmed725/macless/main/install.sh | sh
 ```
+Downloads the latest prebuilt `macless` binary (`linux-x64`, `linux-arm64`, or `macos-arm64`) into `~/.local/bin`.
 
-#### Option 2 — Build Manually from Source
+#### Option 2 — Direct Download from GitHub Releases
+Grab the prebuilt archive directly from **[Releases](https://github.com/saeedahmed725/macless/releases/latest)** (`macless-windows-x64.zip`, `macless-linux-x64.tar.gz`, `macless-linux-arm64.tar.gz`, or `macless-macos-arm64.tar.gz`) and extract it to a folder on your `PATH`.
+
+#### Option 3 — Build Manually from Source
 ```powershell
 git clone https://github.com/saeedahmed725/macless.git
 cd macless
