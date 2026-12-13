@@ -4,6 +4,7 @@ import '../adapters/xcross_adapter.dart';
 import '../core/console.dart';
 import '../core/process_runner.dart';
 import '../core/upstream_manifest.dart';
+import '../debug/debug_shim_injector.dart';
 
 /// Shared dependency container passed to every CLI command.
 final class MaclessContext {
@@ -22,6 +23,7 @@ final class MaclessContext {
       packageName: this.manifest.idroid.androidPackage ?? 'dev.idroid.panel',
     );
     flutter = FlutterAttachAdapter(this.runner);
+    debugShim = DebugShimInjector(this.runner);
   }
 
   final ProcessRunner runner;
@@ -30,6 +32,7 @@ final class MaclessContext {
   late final XcrossAdapter xcross;
   late final IDroidAndroidAdapter idroid;
   late final FlutterAttachAdapter flutter;
+  late final DebugShimInjector debugShim;
 }
 
 /// Minimal zero-dependency CLI flag parser.

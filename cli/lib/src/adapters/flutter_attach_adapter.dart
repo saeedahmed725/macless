@@ -26,6 +26,7 @@ final class FlutterAttachAdapter {
     required String projectRoot,
     required Uri debugUri,
     String? target,
+    String? deviceId,
   }) {
     return _runner.runInteractive(
       'flutter',
@@ -33,6 +34,7 @@ final class FlutterAttachAdapter {
         'attach',
         '--debug-uri',
         debugUri.toString(),
+        if (deviceId != null) ...['--device-id', deviceId],
         if (target != null) ...['-t', target],
       ],
       workingDirectory: projectRoot,

@@ -1,8 +1,14 @@
 .dart_tool/
 build/
 *.exe
+*.obj
+*.pdb
+*.o
+*.dylib
+*.class
 cli/macless
 .DS_Store
 .idea/
 .vscode/
 pubspec.lock
+progress.md

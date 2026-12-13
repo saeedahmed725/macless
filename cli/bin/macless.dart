@@ -13,6 +13,7 @@ Future<void> main(List<String> arguments) async {
     RunCommand(),
     LogsCommand(),
     MirrorCommand(),
+    PanelCommand(),
     UpdateCommand(),
   ];
 

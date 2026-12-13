@@ -25,6 +25,8 @@ final class AndroidIDroidDevice {
   bool get isArm64 => abi.startsWith('arm64');
   bool get hasEnoughRam => ramGb >= 7.0;
   bool get isReady => isArm64 && idroidInstalled;
+  bool get isWireless =>
+      serial.contains('_adb-tls-connect') || serial.contains(':');
 }
 
 /// Adapter around `adb`, `dev.idroid.panel` (tiann/iDroid), and `scrcpy`.
@@ -91,7 +93,59 @@ final class IDroidAndroidAdapter {
         ),
       );
     }
+    // Prefer direct USB connections over wireless ADB when both are present.
+    devices.sort((a, b) {
+      if (a.isWireless != b.isWireless) return a.isWireless ? 1 : -1;
+      return a.serial.compareTo(b.serial);
+    });
     return devices;
+  }
+
+  /// Sanitizes a local `.ipa` filename into a shell-safe remote filename.
+  static String sanitizeRemoteFileName(String localIpaPath) {
+    final base = localIpaPath.split(RegExp(r'[/\\]')).last;
+    final safe = base.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    return safe.startsWith('macless-') ? safe : 'macless-$safe';
+  }
+
+  /// Extracts a `content://media/external/file/<id>` URI matching [remotePath]
+  /// from `adb shell content query --uri content://media/external/file` output.
+  static String? extractMediaStoreContentUri(
+    String queryOutput,
+    String remotePath,
+  ) {
+    final fileName = remotePath.split('/').last;
+    final rowPattern = RegExp(r'_id=(\d+),\s*_data=(.+)$');
+    String? fallbackUri;
+    for (final rawLine in queryOutput.split(RegExp(r'\r?\n'))) {
+      final match = rowPattern.firstMatch(rawLine.trim());
+      if (match == null) continue;
+      final id = match.group(1)!;
+      final dataPath = match.group(2)!.trim();
+      if (dataPath == remotePath) {
+        return 'content://media/external/file/$id';
+      }
+      if (dataPath.endsWith('/Download/$fileName')) {
+        fallbackUri = 'content://media/external/file/$id';
+      }
+    }
+    return fallbackUri;
+  }
+
+  /// Parses listening loopback TCP ports (`127.0.0.1:<port>` or `[::1]:<port>`)
+  /// from `ss -tlun` output on the Android device.
+  static Set<int> parseLoopbackListeningPorts(String ssOutput) {
+    final ports = <int>{};
+    final pattern = RegExp(r'(?:127\.0\.0\.1|\[::1\]):(\d+)\b');
+    for (final rawLine in ssOutput.split(RegExp(r'\r?\n'))) {
+      if (!rawLine.contains('LISTEN')) continue;
+      final match = pattern.firstMatch(rawLine);
+      if (match != null) {
+        final port = int.tryParse(match.group(1)!);
+        if (port != null && port > 0) ports.add(port);
+      }
+    }
+    return ports;
   }
 
   /// Pushes an unsigned `.ipa` to the Android device and triggers iDroid's
@@ -100,9 +154,10 @@ final class IDroidAndroidAdapter {
     required String serial,
     required String localIpaPath,
   }) async {
-    final fileName =
-        'macless-${localIpaPath.split(RegExp(r'[/\\]')).last}';
-    final remotePath = '/sdcard/Download/$fileName';
+    final fileName = sanitizeRemoteFileName(localIpaPath);
+    // MediaStore indexes internal storage under `/storage/emulated/0/...`,
+    // not the `/sdcard/...` symlink.
+    final remotePath = '/storage/emulated/0/Download/$fileName';
 
     final push = await _runner.run(
       'adb',
@@ -112,8 +167,23 @@ final class IDroidAndroidAdapter {
       return (ok: false, message: 'adb push failed: ${push.stderr.trim()}');
     }
 
-    // Trigger Android MediaStore indexing so we can obtain a content:// URI
-    // (Android 7+ rejects file:// URIs across apps via FileUriExposedException).
+    // Trigger Android 10+ synchronous MediaProvider scan first (Android 13-15+
+    // ignores the legacy MEDIA_SCANNER_SCAN_FILE broadcast).
+    await _runner.run('adb', [
+      '-s',
+      serial,
+      'shell',
+      'content',
+      'call',
+      '--uri',
+      'content://media',
+      '--method',
+      'scan_file',
+      '--arg',
+      remotePath,
+    ]);
+
+    // Legacy fallback for Android 7-9 devices.
     await _runner.run('adb', [
       '-s',
       serial,
@@ -128,6 +198,8 @@ final class IDroidAndroidAdapter {
 
     String? contentUri;
     for (var attempt = 0; attempt < 5; attempt++) {
+      // Query without SQL `--where` quotes so Windows `cmd.exe` and Android
+      // `/system/bin/sh` never strip or mangle single quotes.
       final query = await _runner.run('adb', [
         '-s',
         serial,
@@ -138,14 +210,9 @@ final class IDroidAndroidAdapter {
         'content://media/external/file',
         '--projection',
         '_id:_data',
-        '--where',
-        "_data='$remotePath'",
       ]);
-      final idMatch = RegExp(r'_id=(\d+)').firstMatch(query.stdout);
-      if (idMatch != null) {
-        contentUri = 'content://media/external/file/${idMatch.group(1)}';
-        break;
-      }
+      contentUri = extractMediaStoreContentUri(query.stdout, remotePath);
+      if (contentUri != null) break;
       await Future<void>.delayed(const Duration(milliseconds: 500));
     }
 
@@ -186,19 +253,29 @@ final class IDroidAndroidAdapter {
     );
   }
 
-  /// Forwards a guest loopback TCP port (e.g. Dart VM Service) to localhost.
+  /// Forwards a guest loopback TCP port (e.g. Dart VM Service or iDroid panel
+  /// port `27042`) to localhost.
   ///
   /// Because `ikernel/bsd_net.cpp` restricts listening sockets to `lo`
   /// (127.0.0.1 / ::1), `adb forward` reaches them directly with zero patches.
   Future<bool> forwardTcpPort({
     required String serial,
     required int port,
+    int? localPort,
   }) async {
+    final hostPort = localPort ?? port;
     final res = await _runner.run(
       'adb',
-      ['-s', serial, 'forward', 'tcp:$port', 'tcp:$port'],
+      ['-s', serial, 'forward', 'tcp:$hostPort', 'tcp:$port'],
     );
     return res.ok;
+  }
+
+  /// Lists currently listening loopback TCP ports on the Android device.
+  Future<Set<int>> listListeningLoopbackPorts({required String serial}) async {
+    final res = await _runner.run('adb', ['-s', serial, 'shell', 'ss', '-tlun']);
+    if (!res.ok) return const {};
+    return parseLoopbackListeningPorts(res.stdout);
   }
 
   /// Watches `adb logcat` for Flutter's Dart VM Service URI.
