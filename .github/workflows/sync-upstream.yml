@@ -1,0 +1,84 @@
+name: Sync Upstreams (iDroid & xcross)
+
+on:
+  schedule:
+    # Run once a day at 04:00 UTC to check upstream releases/commits
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  check-upstreams:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Macless
+        uses: actions/checkout@v4
+
+      - name: Fetch latest upstream commits
+        id: upstream
+        run: |
+          IDROID_SHA=$(git ls-remote https://github.com/tiann/iDroid.git refs/heads/main | awk '{print $1}')
+          XCROSS_SHA=$(git ls-remote https://github.com/arxdeus/xcross.git refs/heads/main | awk '{print $1}')
+          CUR_IDROID=$(jq -r '.upstreams.idroid.verifiedCommit' upstream.json)
+          CUR_XCROSS=$(jq -r '.upstreams.xcross.verifiedCommit' upstream.json)
+          echo "idroid_sha=$IDROID_SHA" >> "$GITHUB_OUTPUT"
+          echo "xcross_sha=$XCROSS_SHA" >> "$GITHUB_OUTPUT"
+          echo "idroid_changed=$([ "$IDROID_SHA" != "$CUR_IDROID" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "xcross_changed=$([ "$XCROSS_SHA" != "$CUR_XCROSS" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Verify iDroid patch queue against latest main
+        if: steps.upstream.outputs.idroid_changed == 'true'
+        id: patch_check
+        continue-on-error: true
+        run: |
+          git clone --depth 1 https://github.com/tiann/iDroid.git /tmp/iDroid
+          chmod +x scripts/apply-idroid-patches.sh
+          ./scripts/apply-idroid-patches.sh --check /tmp/iDroid
+
+      - name: Open issue if an iDroid patch needs rebasing
+        if: steps.upstream.outputs.idroid_changed == 'true' && steps.patch_check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create \
+            --title "Upstream iDroid patch conflict (${{ steps.upstream.outputs.idroid_sha }})" \
+            --body "Latest \`tiann/iDroid\` commit \`${{ steps.upstream.outputs.idroid_sha }}\` conflicted with one or more patches in \`patches/idroid/\`. Please verify whether upstream fixed the issue or rebase the patch."
+
+      - name: Update upstream.json and open PR when compatible
+        if: >-
+          (steps.upstream.outputs.idroid_changed == 'true' && steps.patch_check.outcome == 'success') ||
+          steps.upstream.outputs.xcross_changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TODAY=$(date -u +%Y-%m-%d)
+          IDROID_SHA="${{ steps.upstream.outputs.idroid_sha }}"
+          XCROSS_SHA="${{ steps.upstream.outputs.xcross_sha }}"
+          PATCH_OK="${{ steps.patch_check.outcome }}"
+
+          if [ "$PATCH_OK" = "success" ]; then
+            jq --arg sha "$IDROID_SHA" --arg d "$TODAY" \
+              '.upstreams.idroid.verifiedCommit = $sha | .upstreams.idroid.verifiedDate = $d' \
+              upstream.json > upstream.tmp && mv upstream.tmp upstream.json
+          fi
+
+          if [ "${{ steps.upstream.outputs.xcross_changed }}" = "true" ]; then
+            jq --arg sha "$XCROSS_SHA" --arg d "$TODAY" \
+              '.upstreams.xcross.verifiedCommit = $sha | .upstreams.xcross.verifiedDate = $d' \
+              upstream.json > upstream.tmp && mv upstream.tmp upstream.json
+          fi
+
+          git config user.name "macless-sync[bot]"
+          git config user.email "macless-sync[bot]@users.noreply.github.com"
+          BRANCH="chore/sync-upstreams-$TODAY"
+          git checkout -b "$BRANCH"
+          git add upstream.json
+          git commit -m "chore: sync verified upstream commits ($TODAY)"
+          git push -u origin "$BRANCH" --force
+          gh pr create \
+            --title "chore: sync upstreams ($TODAY)" \
+            --body "Automated upstream check passed:\n- \`tiann/iDroid\`: \`$IDROID_SHA\` (patches verified)\n- \`arxdeus/xcross\`: \`$XCROSS_SHA\`" || true

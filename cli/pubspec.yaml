@@ -1,0 +1,10 @@
+name: macless
+description: Build, install, and hot-reload Flutter iOS apps on Windows/Linux without a Mac or iPhone, orchestrating xcross and iDroid.
+version: 0.1.0
+repository: https://github.com/saeedahmed725/macless
+
+environment:
+  sdk: ^3.5.0
+
+executables:
+  macless: macless

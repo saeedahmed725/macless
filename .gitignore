@@ -1,0 +1,8 @@
+.dart_tool/
+build/
+*.exe
+cli/macless
+.DS_Store
+.idea/
+.vscode/
+pubspec.lock

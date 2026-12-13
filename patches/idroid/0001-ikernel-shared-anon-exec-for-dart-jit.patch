@@ -1,0 +1,13 @@
+diff --git a/kernel/bsd.cpp b/kernel/bsd.cpp
+--- a/kernel/bsd.cpp
++++ b/kernel/bsd.cpp
+@@ -324,7 +324,8 @@ Sys do_mmap(const uint64_t* a) {
+   }
+   // JavaScriptCore remaps MAP_JIT pages into a writable alias. A private
+   // executable mapping would be copied by remap, leaving the code view empty.
+-  bool shared = (flags & d::MAP_SHARED_) || (anon && (flags & d::MAP_JIT_));
++  // Dart VM on iOS also dual-maps anonymous executable pages without MAP_JIT.
++  bool shared = (flags & d::MAP_SHARED_) || (anon && ((flags & d::MAP_JIT_) || (prot & PROT_EXEC)));
+   int lflags = MAP_FIXED | (shared ? MAP_SHARED : MAP_PRIVATE);
+   if (anon) lflags |= MAP_ANONYMOUS;
+   if (flags & d::MAP_NORESERVE_) lflags |= MAP_NORESERVE;

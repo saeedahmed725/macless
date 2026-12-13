@@ -1,0 +1,15 @@
+diff --git a/kernel/codesign.cpp b/kernel/codesign.cpp
+--- a/kernel/codesign.cpp
++++ b/kernel/codesign.cpp
+@@ -275,6 +275,11 @@ Sys csops(Ctx&, const uint64_t* a) {
+                // RESTRICT, ENFORCEMENT, REQUIRE_LV, ENTITLEMENTS_VALIDATED, DYLD_PLATFORM,
+                // PLATFORM_BINARY, SIGNED (daemons trust entitlements only when validated)
+       uint32_t flags = 0x1 | 0x100 | 0x200 | 0x800 | 0x1000 | 0x2000 | 0x4000 | 0x2000000 | 0x4000000 | 0x20000000;
++      // Optional opt-in CS_DEBUGGED (0x10000000) for user app bundles (e.g. Flutter Debug JIT).
++      const char* dbg = std::getenv("IDROID_DEBUG_JIT");
++      if (dbg && dbg[0] == '1' && strncmp(gpath, "/private/var/containers/Bundle/Application/", 43) == 0) {
++        flags |= 0x10000000;
++      }
+       if (usize >= 4) memcpy(reinterpret_cast<void*>(uaddr), &flags, 4);
+       return Sys::ok();
+     }

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "project": "macless",
+  "upstreams": {
+    "xcross": {
+      "repo": "arxdeus/xcross",
+      "url": "https://github.com/arxdeus/xcross",
+      "license": "AGPL-3.0-only",
+      "integration": "external-cli",
+      "branch": "main",
+      "verifiedCommit": "fd0fecbe0809145ef80888692f9a4224600fb333",
+      "verifiedDate": "2026-12-13",
+      "minVersion": "2.0.3",
+      "updateCommand": "xcross update"
+    },
+    "idroid": {
+      "repo": "tiann/iDroid",
+      "url": "https://github.com/tiann/iDroid",
+      "license": "GPL-3.0-or-later",
+      "integration": "official-release-or-patch-queue",
+      "branch": "main",
+      "verifiedCommit": "1400566154c8f3b552c21284d4f996056ca09db2",
+      "verifiedDate": "2026-12-13",
+      "minRelease": "v0.6",
+      "androidPackage": "dev.idroid.panel",
+      "dockerImage": "ghcr.io/tiann/idroid:latest",
+      "patches": [
+        "patches/idroid/0001-ikernel-shared-anon-exec-for-dart-jit.patch",
+        "patches/idroid/0002-ikernel-csops-debugged-flag.patch"
+      ]
+    }
+  }
+}

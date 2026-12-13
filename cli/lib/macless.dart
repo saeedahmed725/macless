@@ -1,0 +1,14 @@
+export 'src/adapters/flutter_attach_adapter.dart';
+export 'src/adapters/idroid_android_adapter.dart';
+export 'src/adapters/xcross_adapter.dart';
+export 'src/commands/build_command.dart';
+export 'src/commands/command.dart';
+export 'src/commands/devices_command.dart';
+export 'src/commands/doctor_command.dart';
+export 'src/commands/logs_command.dart';
+export 'src/commands/mirror_command.dart';
+export 'src/commands/run_command.dart';
+export 'src/commands/update_command.dart';
+export 'src/core/console.dart';
+export 'src/core/process_runner.dart';
+export 'src/core/upstream_manifest.dart';
