@@ -8,8 +8,8 @@
       "license": "AGPL-3.0-only",
       "integration": "external-cli",
       "branch": "main",
-      "verifiedCommit": "fd0fecbe0809145ef80888692f9a4224600fb333",
-      "verifiedDate": "2026-12-13",
+      "verifiedCommit": "8c25df28901643d5232faadba609168724d1d9f6",
+      "verifiedDate": "2026-12-26",
       "minVersion": "2.0.3",
       "updateCommand": "xcross update"
     },
